@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// חוקי אבטחה לספר המתכונים.
+// לפני ההדבקה ב-Firebase: להחליף את ADMIN_EMAIL בכתובת ה-Gmail של מנהל הספר (באותיות קטנות).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function accessPath() {
+      return /databases/$(database)/documents/config/access;
+    }
+    function isOwner() {
+      return signedIn() && email() in ['ADMIN_EMAIL'];
+    }
+    function isAdmin() {
+      return isOwner() || (signedIn() && exists(accessPath()) && email() in get(accessPath()).data.admins);
+    }
+    function isMember() {
+      return isAdmin() || (signedIn() && exists(accessPath()) && email() in get(accessPath()).data.emails);
+    }
+    function validRecipe() {
+      let d = request.resource.data;
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 300
+        && (!('thumb' in d) || (d.thumb is string && d.thumb.size() < 200000));
+    }
+    function validPhoto() {
+      let d = request.resource.data;
+      return d.data is string && d.data.matches('^data:image/jpeg;base64,.*') && d.data.size() < 1000000;
+    }
+
+    // רשימת בני המשפחה והמנהלים
+    match /config/access {
+      allow read: if isMember();
+      allow write: if isAdmin()
+        && request.resource.data.emails is list && request.resource.data.emails.size() <= 200
+        && request.resource.data.admins is list && request.resource.data.admins.size() > 0;
+    }
+
+    match /categories/{id} {
+      allow read, delete: if isMember();
+      allow create, update: if isMember()
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100;
+    }
+
+    match /recipes/{id} {
+      allow read, delete: if isMember();
+      allow create, update: if isMember() && validRecipe();
+
+      match /photos/{photoId} {
+        allow read, delete: if isMember();
+        allow create: if isMember() && validPhoto();
+      }
+    }
+
+    // מתכונים משותפים: כל מי שיש לו את הקישור (המזהה האקראי) יכול לצפות, אבל אי אפשר לרשום את כולם
+    match /shares/{shareId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isMember() && request.resource.data.title is string;
+      allow delete: if isMember();
+
+      match /photos/{photoId} {
+        allow read: if true;
+        allow create: if isMember() && validPhoto();
+        allow delete: if isMember();
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

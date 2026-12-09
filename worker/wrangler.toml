@@ -1,0 +1,14 @@
+name = "recipes-ocr"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# מזהה הפרויקט ב-Firebase (Project ID)
+FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
+# כתובת האתר ב-GitHub Pages (בלי / בסוף). אפשר כמה כתובות מופרדות בפסיק.
+ALLOWED_ORIGINS = "https://a0548414383-blip.github.io"
+MODEL = "claude-opus-5-5"
+
+# את מפתח ה-API מגדירים כ-secret ולא כאן:
+#   npx wrangler secret put ANTHROPIC_API_KEY
