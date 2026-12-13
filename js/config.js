@@ -11,7 +11,7 @@ export const firebaseConfig = {
 };
 
 // כתובת ה-Worker שקורא את התמונות (למשל https://recipes-ocr.USERNAME.workers.dev)
-export const OCR_WORKER_URL = "";
+export const OCR_WORKER_URL = "https://recipes-ocr.a0548414383.workers.dev";
 
 export const BOOK_TITLE = "ספר המתכונים";
 export const BOOK_SUBTITLE = "של משפחת קסטלניץ";
