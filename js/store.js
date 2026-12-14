@@ -24,7 +24,8 @@ async function firebaseBackend() {
   ]);
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
-  const db = F.getFirestore(app);
+  // סינון אינטרנט (כמו נטפרי) שובר את חיבור הסטרימינג של Firestore, לכן משתמשים ב-long polling
+  const db = F.initializeFirestore(app, { experimentalForceLongPolling: true });
   const { collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, writeBatch } = F;
 
   const deleteAll = async (colRef) => {
