@@ -1,4 +1,4 @@
-import { api, DEMO } from "./store.js";
+import { api, DEMO } from "./store.js?v=2";
 import { BOOK_TITLE, BOOK_SUBTITLE, OCR_WORKER_URL } from "./config.js";
 import { esc, compressImage, toast } from "./util.js";
 import { ingredientsHTML, instructionsHTML, metaItems, printableRecipe, buildPrintDocument } from "./print.js";

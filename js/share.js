@@ -1,5 +1,5 @@
 // דף ציבורי לצפייה במתכון ששותף בקישור (ללא התחברות)
-import { api } from "./store.js";
+import { api } from "./store.js?v=2";
 import { BOOK_TITLE, BOOK_SUBTITLE } from "./config.js";
 import { esc } from "./util.js";
 import { ingredientsHTML, instructionsHTML, metaItems, buildPrintDocument } from "./print.js";

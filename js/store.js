@@ -20,13 +20,30 @@ async function firebaseBackend() {
   const [{ initializeApp }, A, F] = await Promise.all([
     import(`${FB}/firebase-app.js`),
     import(`${FB}/firebase-auth.js`),
-    import(`${FB}/firebase-firestore.js`)
+    import(`${FB}/firebase-firestore-lite.js`)
   ]);
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
-  // סינון אינטרנט (כמו נטפרי) שובר את חיבור הסטרימינג של Firestore, לכן משתמשים ב-long polling
-  const db = F.initializeFirestore(app, { experimentalForceLongPolling: true });
-  const { collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, writeBatch } = F;
+  const db = F.getFirestore(app);
+  const { collection, doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, writeBatch } = F;
+
+  // Firestore Lite עובד רק בבקשות REST, כי סינון אינטרנט (כמו נטפרי) חוסם את ערוץ העדכונים החיים.
+  // במקום האזנה חיה: טוענים מחדש אחרי כל שינוי, כשחוזרים לחלון, ופעם בדקה.
+  const watchers = { recipes: new Set(), categories: new Set() };
+  const refresh = async (name) => {
+    if (!watchers[name].size) return;
+    const s = await getDocs(collection(db, name));
+    const list = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    watchers[name].forEach((cb) => cb(list));
+  };
+  const watch = (name) => (cb) => {
+    watchers[name].add(cb);
+    refresh(name).catch(console.error);
+    return () => watchers[name].delete(cb);
+  };
+  const refreshAll = () => Object.keys(watchers).forEach((n) => refresh(n).catch(console.error));
+  setInterval(refreshAll, 60000);
+  window.addEventListener("focus", refreshAll);
 
   const deleteAll = async (colRef) => {
     const snap = await getDocs(colRef);
@@ -51,21 +68,26 @@ async function firebaseBackend() {
     },
     setAccess: (data) => setDoc(doc(db, "config", "access"), data),
 
-    watchRecipes: (cb) => onSnapshot(collection(db, "recipes"), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
-    watchCategories: (cb) => onSnapshot(collection(db, "categories"), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() })))),
+    watchRecipes: watch("recipes"),
+    watchCategories: watch("categories"),
 
     async saveRecipe(r) {
       const id = r.id || newId();
       const data = { ...r };
       delete data.id;
       await setDoc(doc(db, "recipes", id), data);
+      await refresh("recipes");
       return id;
     },
-    updateRecipe: (id, fields) => updateDoc(doc(db, "recipes", id), fields),
+    async updateRecipe(id, fields) {
+      await updateDoc(doc(db, "recipes", id), fields);
+      await refresh("recipes");
+    },
     async deleteRecipe(r) {
       await deleteAll(collection(db, "recipes", r.id, "photos"));
       if (r.shareId) await this.unshare(r.shareId);
       await deleteDoc(doc(db, "recipes", r.id));
+      await refresh("recipes");
     },
 
     async saveCategory(c) {
@@ -73,15 +95,20 @@ async function firebaseBackend() {
       const data = { ...c };
       delete data.id;
       await setDoc(doc(db, "categories", id), data);
+      await refresh("categories");
       return id;
     },
-    deleteCategory: (id) => deleteDoc(doc(db, "categories", id)),
+    async deleteCategory(id) {
+      await deleteDoc(doc(db, "categories", id));
+      await refresh("categories");
+    },
     async batchUpdateRecipes(updates) {
       for (let i = 0; i < updates.length; i += 400) {
         const b = writeBatch(db);
         updates.slice(i, i + 400).forEach(([id, f]) => b.update(doc(db, "recipes", id), f));
         await b.commit();
       }
+      await refresh("recipes");
     },
 
     async listPhotos(recipeId) {
